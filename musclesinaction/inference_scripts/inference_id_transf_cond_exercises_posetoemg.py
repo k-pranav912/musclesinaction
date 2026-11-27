@@ -100,8 +100,7 @@ def main(args, logger):
     np.random.seed(args.seed)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
-    if args.device == 'cuda':
-        torch.cuda.manual_seed_all(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     device = torch.device(args.device)
     args.checkpoint_path = args.checkpoint_path + "/" + args.name
 
@@ -144,68 +143,23 @@ def main(args, logger):
 
 
 
-    list_of_val_emg = []
-    list_of_pred_emg = []
-
     logger.info('Initializing data loaders...')
+    _, val_loader, _, _, _ = data.create_val_data_loaders(args, logger)
 
-    (train_loader, train_loader_noshuffle, val_aug_loader, val_noaug_loader, dset_args) = \
-        data.create_train_val_data_loaders(args, logger)
+    squared_error = torch.zeros((), device=device, dtype=torch.float64)
+    total_values = 0
+    for batch in tqdm.tqdm(val_loader):
+        skeleton = batch['3dskeleton'].flatten(2).to(device)
+        target = batch['emg_values'].to(device)
+        predicted = my_model(skeleton, batch['condval'].to(device))
+        squared_error += (predicted - target).square().sum()
+        total_values += target.numel()
+
+    if not total_values:
+        raise ValueError('No validation samples were evaluated')
+    logger.info('RMSE: %s', (squared_error / total_values).sqrt().item())
 
 
-    for cur_step, data_retval in enumerate(tqdm.tqdm(val_aug_loader)):
-            
-        threedskeleton = data_retval['3dskeleton']
-        twodskeleton = data_retval['2dskeleton']
-        emggroundtruth = data_retval['emg_values']
-        emggroundtruth = data_retval['emg_values']
-        emggroundtruth = emggroundtruth.to(device)
-        cond = data_retval['condval'].to(device)
-        badcond = data_retval['condvalbad'].to(device)
-        #bined_left_quad = bined_left_quad.to(self.device)-1
-        skeleton = threedskeleton
-        skeleton = skeleton.reshape(skeleton.shape[0],skeleton.shape[1],-1).to(device)
-        cur2 = time.time()
-        #print(cur2-cur,"2")
-        cur = cur2
-        if args.modelname == 'transf':
-            if args.predemg == 'True':
-                emg_output = my_model(skeleton,cond) 
-                emg_output_wrong_condition = my_model(skeleton, badcond)
-            else:
-                pose_pred = my_model(emggroundtruth[:,:,:],cond)
-                pose_pred_wrong_condition = my_model(emggroundtruth[:,:,:],badcond)
-        else:
-            emg_output = my_model(torch.unsqueeze(skeleton.permute(0,2,1),dim=1),cond)
-        #pdb.set_trace()
-        #torch.unsqueeze(twodkpts.permute(0,2,1),dim=1)
-        #pdb.set_trace()
-        #emg_output = my_model(twodkpts)
-        #emg_output = emg_output.permute(0,2,1)
-        #pdb.set_trace()
-        list_of_pred_emg.append(emg_output.reshape(-1).detach().cpu().numpy())
-        list_of_val_emg.append(emggroundtruth.cpu().reshape(-1).numpy())
-        #list_of_val_skeleton.append(twodkpts.reshape(-1).numpy())
-       
-    gtemg = np.concatenate(list_of_val_emg,axis=0)
-    predemg = np.concatenate(list_of_pred_emg,axis=0)
-    msel = torch.nn.MSELoss()
-    rmse = torch.sqrt(msel(torch.tensor(gtemg), torch.tensor(predemg))).item()
-    logger.info('RMSE: ' + str(rmse))
-
-    #list_of_results.append(msel(torch.tensor(ypred)*100,torch.tensor(np_val_emg)*100).numpy())
-    #list_of_resultsnn.append(msel(torch.tensor(np_pred_emg)*100,torch.tensor(np_val_emg)*100).numpy())
-    #print(list_of_results)
-    #print(list_of_resultsnn)
-    #print(np.mean(np.array(list_of_results)))
-    #print(np.mean(np.array(list_of_resultsnn)))
-        
-        
-    #print(np.mean(np.sqrt(np.sum(np.square(ypred - np_val_emg), axis=1))), trainpath)
-    #pdb.set_trace()
-
-#TRAIN SKELETON MATRIX FLATTENED OVER TIME 
-#TRAIN EMG MATRIX FLATTENED OVER TIME 
 if __name__ == '__main__':
 
     # DEBUG / WARNING: This is slow, but we can detect NaNs this way:

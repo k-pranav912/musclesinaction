@@ -1,46 +1,26 @@
 # Local Environment Setup
 
-This repository includes `environment.yml`, a portable export of the local
-`musclesinaction` Conda environment.
+Use `musclesinaction-gpu` for training and CUDA inference.
+`environment-gpu.yml` includes the original package set with versions compatible
+with Python 3.10 and CUDA-enabled PyTorch.
 
 ## Create the environment
 
 ```bash
-conda env create --file environment.yml
-conda activate musclesinaction
+conda env create --file environment-gpu.yml
+conda activate musclesinaction-gpu
 ```
 
 If an environment with this name already exists, update it instead:
 
 ```bash
-conda env update --name musclesinaction --file environment.yml
-conda activate musclesinaction
+conda env update --name musclesinaction-gpu --file environment-gpu.yml
+conda activate musclesinaction-gpu
 ```
 
-The environment uses Python 3.8.16 and the project's legacy ML stack:
-
-- PyTorch 1.4.0
-- torchvision 0.5.0
-- TensorFlow 2.2.0
-- NumPy 1.21.0
-- SciPy 1.4.1
-- OpenCV, pandas, scikit-learn, SMPL-X, pyrender, trimesh, and wandb
-
-The environment export includes `protobuf==3.20.3`, which is required for
-TensorFlow 2.2.0 to import successfully with the installed generated protobuf
-files.
-
-## Historical dependency notes
-
-The original `requirements.txt` is a historical Conda export. Three entries
-could not be installed from current package indexes:
-
-- `multi-person-tracker==0.1`
-- `yolov3==0.1`
-- `chumpy==0.71`
-
-The exported environment omits the first two packages, which are not imported
-by the core inference/training paths, and uses the available `chumpy==0.70`.
+The environment pins PyTorch 2.7.1 and torchvision 0.22.1 with CUDA 12.8,
+TensorFlow 2.15.1, and NumPy 1.23.5. NumPy stays below 1.24 for the aliases
+used by `chumpy`. Pip 24.3.1 retains its legacy build support.
 
 ## Verify the installation
 
@@ -59,44 +39,14 @@ python -m compileall -q musclesinaction
 
 ## Inference
 
-Download and place the dataset as described in the project README, then run
-one of the provided inference commands. For example:
+Download and place the dataset as described in the project README. From the
+repository root, run the pose-to-EMG example on CUDA:
 
 ```bash
-python musclesinaction/inference_commands/emgtopose/command_id_cond_exercises_transf_emgtopose.py
-```
-
-Check the relevant configuration and checkpoint paths before running a
-different inference command.
-
-## Full GPU environment on RTX 50-series
-
-The legacy Python 3.8 / PyTorch 1.4 environment cannot run the model's
-convolution on the local RTX 5070 Ti. `environment-gpu.yml` contains the full
-original package set with compatible versions for Python 3.10, plus CUDA-enabled
-PyTorch. Use it for the expanded GPU environment:
-
-```bash
-conda env create --file environment-gpu.yml
-conda activate musclesinaction-gpu
 python musclesinaction/inference_commands/posetoemg/command_id_cond_exercises_transf_posetoemg.py --exercises Running
 ```
 
-To update an existing GPU environment:
-
-```bash
-conda env update --name musclesinaction-gpu --file environment-gpu.yml
-```
-
-The GPU specification pins PyTorch 2.7.1 / torchvision 0.22.1 with CUDA 12.8,
-TensorFlow 2.15.1, and NumPy 1.23.5. NumPy stays below 1.24 to retain aliases
-used by `chumpy`; pip 24.3.1 retains its legacy build support. The original
-TensorFlow 2.2 and PyTorch 1.4 versions are replaced because they do not support
-this Python/GPU combination. W&B and its Sentry dependency retain compatible
-legacy versions. The environment also includes the original scientific,
-rendering, video-processing, and Jupyter packages.
-
-CUDA is the launcher's default device. Omit `--exercises Running` to launch all 15 exercise splits. Each job uses
+Omit `--exercises Running` to launch all 15 exercise splits. Each job uses
 `conda run -n musclesinaction-gpu` and a session named
 `mia_posetoemg_gpu_<exercise>`. Logs are stored under
 `logs/generalization_new_cond_<exercise>_clean_baseline_perex_gpu/`.
@@ -104,9 +54,23 @@ Completed panes remain available, and existing sessions are skipped.
 To rerun a completed job without deleting its session, use, for example,
 `tmux respawn-pane -t mia_posetoemg_gpu_Running`.
 
-The GPU PyTorch build also supports CPU execution. To use this environment for
-CPU inference through the launcher, pass `--device cpu --env musclesinaction-gpu`.
-The original `musclesinaction` environment is left unchanged.
+The other example launchers also use `musclesinaction-gpu`. Transformer
+inference and nearest-neighbor retrieval both run on CUDA:
+
+```bash
+python musclesinaction/inference_commands/emgtopose/command_id_cond_exercises_transf_emgtopose.py --exercises Running
+python musclesinaction/inference_commands/posetoemg/command_id_cond_people_transf_posetoemg.py --subjects Subject5
+python musclesinaction/inference_commands/emgtopose/command_ood_cond_exercise_retrieval_emgtopose.py --exercises Running
+```
+
+Use `--foreground` to run without tmux or `--dry-run` to check required files
+and preview the command. The published conditioned model weights support
+in-distribution evaluation by exercise and by subject. EMG-to-pose by subject
+uses the published epoch-100 checkpoint in place of the unavailable epoch-200
+file referenced by the original launcher. Other Transformer experiments
+require weights matching the conditioning and split. The launcher lists any
+missing checkpoint paths. To use a matching checkpoint stored elsewhere,
+select one exercise or subject and pass `--resume /path/to/model.pth`.
 
 ## Training
 
@@ -120,5 +84,8 @@ python musclesinaction/train.py
 The training configuration controls whether the model predicts EMG or pose,
 the data split, checkpoint directory, device, and other training options.
 
-PyTorch 1.4.0 is a legacy release. GPU training requires a compatible NVIDIA
-driver and CUDA runtime; otherwise set the configuration device to CPU.
+## Archived environment
+
+`environment.yml` records the original `musclesinaction` environment with
+Python 3.8, PyTorch 1.4, and TensorFlow 2.2. `requirements.txt` is the
+historical dependency export. Both files are kept for archival reference.

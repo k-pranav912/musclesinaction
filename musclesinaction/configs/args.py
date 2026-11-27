@@ -33,6 +33,7 @@ def inference_args():
     thedict = benedict.from_yaml('musclesinaction/configs/inference.yaml')
     #pdb.set_trace()
     parser = argparse.ArgumentParser()
+    parser.set_defaults(device="cuda")
 
     for key in thedict.keys():
         parser.add_argument("--" + key, default=thedict[key])

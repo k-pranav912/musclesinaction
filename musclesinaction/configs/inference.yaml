@@ -24,7 +24,6 @@ percent: 1.0
 predemg: 'True'
 classif: False
 resume: 'checkpoints/generalization_new_cond_clean_posetoemg/model_100.pth' #'checkpoints/oct24transffinalconv_all_step30/model_250.pth' #  #screen -r finalmiavisualization  #'checkpoints/sruthi_scratch/model_250.pth'  #'checkpoints/final_sruthi5_finetune/model_656.pth' #False #'checkpoints/squats_openpose_new3zeros/model_291.pth' #'checkpoints/oct24transffinalconv_all_step30/model_250.pth' # #'checkpoints/sruthi_finetune/model_293.pth'
-device: 'cuda'
 checkpoint_path: 'checkpoints'
 learn_rate: 0.00005
 num_epochs: 15000
