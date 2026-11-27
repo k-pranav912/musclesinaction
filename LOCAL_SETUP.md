@@ -69,16 +69,32 @@ python musclesinaction/inference_commands/emgtopose/command_id_cond_exercises_tr
 Check the relevant configuration and checkpoint paths before running a
 different inference command.
 
-## GPU pose-to-EMG inference on RTX 50-series
+## Full GPU environment on RTX 50-series
 
 The legacy Python 3.8 / PyTorch 1.4 environment cannot run the model's
-convolution on the local RTX 5070 Ti. Use the separate GPU environment:
+convolution on the local RTX 5070 Ti. `environment-gpu.yml` contains the full
+original package set with compatible versions for Python 3.10, plus CUDA-enabled
+PyTorch. Use it for the expanded GPU environment:
 
 ```bash
 conda env create --file environment-gpu.yml
 conda activate musclesinaction-gpu
 python musclesinaction/inference_commands/posetoemg/command_id_cond_exercises_transf_posetoemg.py --exercises Running
 ```
+
+To update an existing GPU environment:
+
+```bash
+conda env update --name musclesinaction-gpu --file environment-gpu.yml
+```
+
+The GPU specification pins PyTorch 2.7.1 / torchvision 0.22.1 with CUDA 12.8,
+TensorFlow 2.15.1, and NumPy 1.23.5. NumPy stays below 1.24 to retain aliases
+used by `chumpy`; pip 24.3.1 retains its legacy build support. The original
+TensorFlow 2.2 and PyTorch 1.4 versions are replaced because they do not support
+this Python/GPU combination. W&B and its Sentry dependency retain compatible
+legacy versions. The environment also includes the original scientific,
+rendering, video-processing, and Jupyter packages.
 
 CUDA is the launcher's default device. Omit `--exercises Running` to launch all 15 exercise splits. Each job uses
 `conda run -n musclesinaction-gpu` and a session named
@@ -88,8 +104,9 @@ Completed panes remain available, and existing sessions are skipped.
 To rerun a completed job without deleting its session, use, for example,
 `tmux respawn-pane -t mia_posetoemg_gpu_Running`.
 
-This environment supports this inference path; the original `musclesinaction`
-environment retains the full legacy training and rendering dependencies.
+The GPU PyTorch build also supports CPU execution. To use this environment for
+CPU inference through the launcher, pass `--device cpu --env musclesinaction-gpu`.
+The original `musclesinaction` environment is left unchanged.
 
 ## Training
 
