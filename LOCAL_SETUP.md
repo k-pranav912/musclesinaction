@@ -37,6 +37,13 @@ The code can also be syntax-checked with:
 python -m compileall -q musclesinaction
 ```
 
+## Download VIBE model assets
+
+For video-to-pose extraction, download [`vibe_data` from Google Drive](https://drive.google.com/drive/folders/129foBtzqzoHtx65qb7tcQqJWOCLBub2a)
+and place the folder inside the repository’s inner `musclesinaction/` package
+directory. From the repository root, the resulting path should be
+`musclesinaction/vibe_data/`.
+
 ## Inference
 
 Download and place the dataset as described in the project README. From the
@@ -71,6 +78,29 @@ file referenced by the original launcher. Other Transformer experiments
 require weights matching the conditioning and split. The launcher lists any
 missing checkpoint paths. To use a matching checkpoint stored elsewhere,
 select one exercise or subject and pass `--resume /path/to/model.pth`.
+
+### Paired pose reconstruction on validation clips
+
+From the repository root, run the smoke check and full evaluation with the
+published 3D checkpoints:
+
+```bash
+conda run -n musclesinaction-gpu python -m musclesinaction.inference_scripts.round_trip --device cuda --smoke-only
+conda run --no-capture-output -n musclesinaction-gpu python -m musclesinaction.inference_scripts.round_trip --device cuda
+```
+
+Use `--device cpu` on a machine without CUDA. Pass `--dataset-root` if
+`MIADatasetOfficial` is stored elsewhere. The default report directory is
+`experiment/round_trip`. Pass a fresh directory with `--output` to rerun.
+
+The evaluator uses all 4,777 entries in the ten subject validation manifests.
+Each row of `clips.csv` identifies a clip and gives its MPJPE for predicted and
+measured EMG. Each score averages the Euclidean distances for 25 joints over
+30 frames in the original model coordinates. `subjects.csv` averages clips
+within subjects, and `summary.json` averages the ten subject scores equally.
+`joints.csv` uses the same subject weighting for each joint. The skeleton
+overlays use the lowest, middle-ranked, and highest round-trip clips and show
+the highest-error frame of each clip.
 
 ## Training
 
